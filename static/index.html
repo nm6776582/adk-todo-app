@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Todo App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+        h1 { text-align: center; }
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        input[type="text"], textarea {
+            padding: 8px;
+            font-size: 1rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            padding: 8px 12px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .add-btn { background: #2e7d32; color: white; }
+        ul { list-style: none; padding: 0; }
+        li {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-bottom: 8px;
+        }
+        .todo-title { flex: 1; font-size: 1rem; }
+        .todo-desc { color: #666; font-size: 0.85rem; margin: 2px 0 0; }
+        li.completed .todo-title { text-decoration: line-through; color: #999; }
+        li.completed .todo-desc { text-decoration: line-through; color: #ccc; }
+        .toggle-btn { background: #1565c0; color: white; }
+        .delete-btn { background: #c62828; color: white; }
+        .empty { text-align: center; color: #888; }
+    </style>
+</head>
+<body>
+    <h1>Todo App</h1>
+
+    <form id="todo-form">
+        <input type="text" id="title-input" placeholder="Title (required)" required>
+        <textarea id="description-input" placeholder="Description (optional)" rows="2"></textarea>
+        <button type="submit" class="add-btn">Add todo</button>
+    </form>
+
+    <ul id="todo-list"></ul>
+    <p id="empty-msg" class="empty" hidden>No todos yet. Add one above!</p>
+
+    <script>
+        const form = document.getElementById("todo-form");
+        const titleInput = document.getElementById("title-input");
+        const descriptionInput = document.getElementById("description-input");
+        const list = document.getElementById("todo-list");
+        const emptyMsg = document.getElementById("empty-msg");
+
+        async function fetchTodos() {
+            const res = await fetch("/todos");
+            const todos = await res.json();
+            render(todos);
+        }
+
+        function render(todos) {
+            list.innerHTML = "";
+            emptyMsg.hidden = todos.length > 0;
+
+            for (const todo of todos) {
+                const li = document.createElement("li");
+                if (todo.completed) li.classList.add("completed");
+
+                const info = document.createElement("div");
+                info.className = "todo-info";
+                const title = document.createElement("div");
+                title.className = "todo-title";
+                title.textContent = todo.title;
+                info.appendChild(title);
+                if (todo.description) {
+                    const desc = document.createElement("p");
+                    desc.className = "todo-desc";
+                    desc.textContent = todo.description;
+                    info.appendChild(desc);
+                }
+
+                const toggleBtn = document.createElement("button");
+                toggleBtn.className = "toggle-btn";
+                toggleBtn.textContent = todo.completed ? "Undo" : "Complete";
+                toggleBtn.addEventListener("click", () => toggleTodo(todo.id));
+
+                const deleteBtn = document.createElement("button");
+                deleteBtn.className = "delete-btn";
+                deleteBtn.textContent = "Delete";
+                deleteBtn.addEventListener("click", () => deleteTodo(todo.id));
+
+                li.appendChild(info);
+                li.appendChild(toggleBtn);
+                li.appendChild(deleteBtn);
+                list.appendChild(li);
+            }
+        }
+
+        async function addTodo(event) {
+            event.preventDefault();
+            const title = titleInput.value.trim();
+            if (!title) return;
+            const description = descriptionInput.value.trim();
+            await fetch("/todos", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    title: title,
+                    description: description || null
+                })
+            });
+            form.reset();
+            fetchTodos();
+        }
+
+        async function toggleTodo(id) {
+            await fetch(`/todos/${id}/toggle`, { method: "PATCH" });
+            fetchTodos();
+        }
+
+        async function deleteTodo(id) {
+            await fetch(`/todos/${id}`, { method: "DELETE" });
+            fetchTodos();
+        }
+
+        form.addEventListener("submit", addTodo);
+        fetchTodos();
+    </script>
+</body>
+</html>
